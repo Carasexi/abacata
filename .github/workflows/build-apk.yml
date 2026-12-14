@@ -1,51 +1,32 @@
 name: Build Android APK
 
 on:
-  workflow_dispatch:
   push:
-    paths:
-      - 'InternetControl_GitHub_Build.zip'
-      - '.github/workflows/build-apk.yml'
+    branches: [ "main" ]
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+    - name: Checkout do codigo
+      uses: actions/checkout@v4
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
+    - name: Configurar o Java
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'temurin'
+        java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-with:
-  accept-android-sdk-licenses: true
-  log-accepted-android-sdk-licenses: false
+    - name: Dar permissao de execucao ao Gradle
+      run: chmod +x gradlew
 
-      - name: Extract project
-        run: |
-          mkdir source
-          unzip -q InternetControl_GitHub_Build.zip -d source
+    - name: Compilar o APK
+      run: ./gradlew assembleDebug
 
-      - name: Build APK
-        run: |
-          GRADLEW=$(find source -type f -name gradlew | head -n 1)
-          if [ -z "$GRADLEW" ]; then
-            echo "Gradle wrapper not found"
-            exit 1
-          fi
-          PROJECT_DIR=$(dirname "$GRADLEW")
-          cd "$PROJECT_DIR"
-          chmod +x gradlew
-          ./gradlew assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: InternetControl-APK
-          path: source/**/build/outputs/apk/debug/*.apk
+    - name: Salvar o APK gerado
+      uses: actions/upload-artifact@v4
+      with:
+        name: apk-do-app
+        path: app/build/outputs/apk/debug/app-debug.apk
