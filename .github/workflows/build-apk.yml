@@ -39,6 +39,49 @@ jobs:
       - name: Extract project
         run: unzip -q InternetControl_GitHub_Build.zip -d extracted
 
+      - name: Fix project configuration and VPN switch
+        working-directory: extracted/InternetControl
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          gradle = Path("app/build.gradle.kts")
+          content = gradle.read_text()
+
+          if "compileOptions" not in content:
+              content = content.rsplit("}", 1)[0] + """
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          """
+              gradle.write_text(content)
+
+          files = [
+              Path("app/src/main/java/com/example/internetcontrol/MainActivity.kt"),
+              Path("app/src/main/java/com/example/internetcontrol/FloatingSwitchService.kt")
+          ]
+
+          old = "stopService(Intent(this, InternetVpnService::class.java))"
+          new = """startService(
+                      Intent(this, InternetVpnService::class.java)
+                          .setAction(InternetVpnService.ACTION_STOP)
+                  )"""
+
+          for file in files:
+              content = file.read_text()
+              if old not in content:
+                  raise SystemExit(f"Não encontrei o comando esperado em {file}")
+              file.write_text(content.replace(old, new))
+
+          print("Correções aplicadas.")
+          PY
+
       - name: Build APK
         working-directory: extracted/InternetControl
         run: gradle --no-daemon assembleDebug
@@ -46,5 +89,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: InternetControl-APK
+          name: InternetControl-APK-CORRIGIDO
           path: extracted/InternetControl/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
