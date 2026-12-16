@@ -1,4 +1,3 @@
-
 name: Build Android APK
 
 on:
@@ -39,12 +38,24 @@ jobs:
       - name: Extract project
         run: unzip -q InternetControl_GitHub_Build.zip -d extracted
 
+      - name: Locate project
+        run: |
+          PROJECT_FILE=$(find extracted -name settings.gradle.kts -print -quit)
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "ERRO: settings.gradle.kts não encontrado."
+            find extracted -maxdepth 4 -type f
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Projeto encontrado em: $PROJECT_DIR"
+
       - name: Build APK
-        working-directory: extracted/InternetControl
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon -p "$PROJECT_DIR" assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: InternetControl-APK
-          path: extracted/InternetControl/app/build/outputs/apk/debug/*.apk
+          path: extracted/**/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
